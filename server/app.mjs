@@ -17,6 +17,7 @@ import {
   reportInstruction,
   summaryInstruction,
 } from './prompts.mjs';
+import { createCareRouter } from './care/routes.mjs';
 import { createLimiter } from './rateLimit.mjs';
 import { normaliseReport, standardLimitationsFor } from './reportAnalysis.mjs';
 import { EMERGENCY_GUIDANCE, detectEmergency } from './safety.mjs';
@@ -89,7 +90,7 @@ export function createFollowupSplitter() {
   };
 }
 
-export function createApp({ config, gemini, distDir, now = () => Date.now() }) {
+export function createApp({ config, gemini, distDir, now = () => Date.now(), care = { configured: false, reason: 'The Care workspace is not enabled.' }, fetchImpl }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxyHops);
@@ -107,6 +108,14 @@ export function createApp({ config, gemini, distDir, now = () => Date.now() }) {
   };
   const inFlight = new Map();
 
+  // Map tiles are the only third-party content the Care workspace loads; allow exactly that origin for images.
+  let tileOrigin = '';
+  try {
+    tileOrigin = new URL(config.care.tileUrl.replace(/{[a-z]}/g, 'a')).origin;
+  } catch {
+    /* invalid tile URL: maps simply will not load */
+  }
+
   const indexPath = distDir ? path.join(distDir, 'index.html') : null;
 
   // ── Security headers for every response ──────────────────────────────────
@@ -118,7 +127,7 @@ export function createApp({ config, gemini, distDir, now = () => Date.now() }) {
         "default-src 'self'",
         "script-src 'self'",
         `style-src 'self' 'nonce-${res.locals.nonce}'`,
-        "img-src 'self' data: blob:",
+        `img-src 'self' data: blob: ${tileOrigin}`.trim(),
         "font-src 'self'",
         "connect-src 'self'",
         "object-src 'none'",
@@ -132,7 +141,7 @@ export function createApp({ config, gemini, distDir, now = () => Date.now() }) {
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
     res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
-    res.setHeader('Permissions-Policy', 'microphone=(self), camera=(), geolocation=(), payment=(), usb=()');
+    res.setHeader('Permissions-Policy', 'microphone=(self), camera=(), geolocation=(self), payment=(), usb=()');
     res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     if (config.isProduction) res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
     next();
@@ -425,6 +434,8 @@ export function createApp({ config, gemini, distDir, now = () => Date.now() }) {
       release();
     }
   });
+
+  api.use('/care', createCareRouter({ care, config, now, fetchImpl }));
 
   api.use((_req, res) => fail(res, 404, 'not_found', 'Unknown endpoint.'));
   app.use('/api/ai-lab', api);

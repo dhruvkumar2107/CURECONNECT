@@ -166,3 +166,23 @@ The status check (`models.get`) consumes no tokens.
 - AI extraction can misread values. The server's numeric range check catches some disagreements ("Check manually"), but users must verify against the original report.
 - Rate limits are in-memory and reset on restart.
 - Emergency detection is keyword-based (English and Hindi). It is a safety net, not a triage system.
+
+## Care workspace
+
+Seven features at `/ai-lab/#/`: Find Medicines, Medicine SOS, Availability Radar, Medicine Mission, Family Centre, Shortage Insights, Medicine Trust Passport, plus a pharmacy dashboard and admin review.
+
+**Environment variables** — see `.env.example` (`CARE_STORE`, `CARE_AUTH`, `FIREBASE_*`, `AI_LAB_DATA_KEY`, `CARE_*`).
+
+**API** (all under `/api/ai-lab/care`, cookie `cc_care`, CSRF header `x-ai-lab: 1`): `/me`, `/auth/*`, `/medicines`, `/radar`, `/passport/:id`, `/shortage[/:id]`, `/geocode`, `/sos*`, `/pharmacy/*`, `/admin/*`, `/missions*`, `/family/*`, `/notifications*`, `/events` (SSE), `/audit`. Roles (user / partner / admin) are re-read from the store on every request.
+
+**Data honesty**
+- Green means a verified pharmacy confirmed stock within 24 h; otherwise yellow/red/grey. Pharmacy-provided details are not independently verified.
+- Shortage predictions need ≥10 reports, ≥3 pharmacies and ≥7 days; restock windows are labelled estimates.
+- Mission routes use straight-line distances and make no global-optimality claim.
+- The passport never claims authenticity; admin-recorded checks name their source.
+
+**Privacy / known limits**
+- Prescriptions and licence documents are AES-256-GCM encrypted; every open is audited.
+- Firestore security rules are open on the main site; the care collections (`ailab_*`) are only reached through this server, so lock them down to server-only access.
+- SSE hub is in-process (single instance); clients fall back to 45 s polling.
+- Not exercised against live Firestore, Firebase Auth, GCS, Nominatim or OSM tiles (no credentials in dev).

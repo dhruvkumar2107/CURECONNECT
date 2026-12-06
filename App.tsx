@@ -208,6 +208,14 @@ const App = () => {
                         All systems operational
                       </div>
                       <a
+                        href="https://docs.google.com/forms/d/e/1FAIpQLSegkvLTxevEHMoApl6b9M7Tn1TSnXzKAJVYVIJnJe1DdLQ9iA/viewform"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs font-semibold text-teal-400 hover:text-teal-300 transition-colors"
+                      >
+                        Share your feedback (1 min)
+                      </a>
+                      <a
                         href="https://github.com"
                         target="_blank"
                         rel="noopener noreferrer"

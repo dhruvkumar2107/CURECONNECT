@@ -370,6 +370,7 @@ export function AiLabApp() {
           </div>
         </div>
         <div className="topbar-actions">
+          <a className="btn btn-outline btn-sm" href="#/" title="Back to the Care workspace">← Care workspace</a>
           <button
             className={`status-pill status-${status?.state ?? (statusError ? 'unreachable' : 'loading')}`}
             onClick={() => void refreshStatus()}

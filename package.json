@@ -10,13 +10,16 @@
     "dev:ai-lab": "vite --config vite.ai-lab.config.ts",
     "build:ai-lab": "vite build --config vite.ai-lab.config.ts",
     "start:ai-lab": "node server/index.mjs",
-    "test": "node --test server/tests/*.test.mjs"
+    "test": "node --test server/tests/*.test.mjs server/care/tests/*.test.mjs"
   },
   "dependencies": {
+    "@google-cloud/firestore": "^9.4.1",
+    "@google-cloud/storage": "^9.0.0",
     "@google/genai": "^1.31.0",
     "driver.js": "^1.4.0",
     "express": "^5.3.0",
     "firebase": "^12.6.0",
+    "leaflet": "^1.9.4",
     "lucide-react": "^0.555.0",
     "posthog-js": "^1.359.1",
     "react": "^19.2.1",
@@ -24,6 +27,7 @@
     "react-router-dom": "^7.10.1"
   },
   "devDependencies": {
+    "@types/leaflet": "^1.9.23",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^4.3.4",

@@ -36,6 +36,8 @@ export function loadConfig(env = process.env) {
     summariesPerHour: int(env.AI_LAB_SUMMARIES_PER_HOUR, 20),
     dailyGlobalLimit: int(env.AI_LAB_DAILY_LIMIT, 500),
 
+    care: loadCareConfig(env, isProduction),
+
     maxUploadBytes: int(env.AI_LAB_MAX_UPLOAD_MB, 10) * 1024 * 1024,
     chatTimeoutMs: int(env.AI_LAB_CHAT_TIMEOUT_S, 60) * 1000,
     reportTimeoutMs: int(env.AI_LAB_REPORT_TIMEOUT_S, 120) * 1000,
@@ -44,4 +46,28 @@ export function loadConfig(env = process.env) {
 
 export function gateConfigured(config) {
   return config.accessCode.length >= 8 && config.sessionSecret.length >= 32;
+}
+
+/** Configuration for the Care workspace (SOS, radar, missions, family, shortage insights, trust passport). */
+function loadCareConfig(env, isProduction) {
+  const storeKind = (env.CARE_STORE || (env.FIREBASE_SERVICE_ACCOUNT_JSON ? 'firestore' : isProduction ? 'unconfigured' : 'file')).trim().toLowerCase();
+  const authKind = (env.CARE_AUTH || (env.FIREBASE_WEB_API_KEY ? 'firebase' : isProduction ? 'unconfigured' : 'local')).trim().toLowerCase();
+  return {
+    storeKind, // firestore | file | memory | unconfigured
+    authKind, // firebase | local (development and tests only) | unconfigured
+    dataDir: (env.CARE_DATA_DIR || '.data').trim(),
+    firebaseWebApiKey: (env.FIREBASE_WEB_API_KEY || '').trim(),
+    firebaseProjectId: (env.FIREBASE_PROJECT_ID || '').trim(),
+    serviceAccountJson: env.FIREBASE_SERVICE_ACCOUNT_JSON || '',
+    storageBucket: (env.FIREBASE_STORAGE_BUCKET || '').trim(),
+    dataKey: (env.AI_LAB_DATA_KEY || '').trim(), // 64 hex chars, encrypts uploaded documents
+    freshStockHours: int(env.CARE_FRESH_STOCK_HOURS, 24),
+    sosDefaultExpiryHours: int(env.CARE_SOS_EXPIRY_HOURS, 24),
+    sosMaxOpenPerUser: int(env.CARE_SOS_MAX_OPEN, 3),
+    maxDocBytes: int(env.CARE_MAX_DOC_MB, 8) * 1024 * 1024,
+    geocoderUrl: (env.CARE_GEOCODER_URL || 'https://nominatim.openstreetmap.org/search').trim(),
+    geocoderUserAgent: (env.CARE_GEOCODER_USER_AGENT || 'CureConnect-AI-Vision/1.0').trim(),
+    tileUrl: (env.CARE_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png').trim(),
+    isProduction,
+  };
 }
