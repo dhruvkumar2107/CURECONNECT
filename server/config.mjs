@@ -14,6 +14,11 @@ export function loadConfig(env = process.env) {
     // How many reverse-proxy hops to trust for the client IP (Render = 1).
     trustProxyHops: int(env.TRUST_PROXY_HOPS, 1),
 
+    // AI provider: "groq" or "gemini". Default: Gemini if its key is set, otherwise Groq if its key is set.
+    aiProvider: (env.AI_LAB_PROVIDER || '').trim().toLowerCase(),
+    groqApiKey: (env.GROQ_API_KEY || '').trim(),
+    groqModel: (env.GROQ_MODEL || 'llama-3.3-70b-versatile').trim(),
+    groqVisionModel: (env.GROQ_VISION_MODEL || 'meta-llama/llama-4-scout-17b-16e-instruct').trim(),
     geminiApiKey: (env.GEMINI_API_KEY || '').trim(),
     geminiModel: (env.GEMINI_MODEL || 'gemini-3.8-flash').trim(),
     // Thinking level for chat and symptom summaries (LOW = fast first token; HIGH = model default).

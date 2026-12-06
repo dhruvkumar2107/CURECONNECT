@@ -64,7 +64,7 @@ export function renderGatePage({ nonce, error = '', configured = true }) {
   </form>
   <div class="notice">
     <p><strong>Educational information only.</strong> CureConnect AI Vision does not diagnose conditions or replace a qualified clinician. In an emergency, call <strong>112</strong>.</p>
-    <p><strong>Privacy:</strong> your messages and uploaded files are sent to Google's Gemini API for processing. CureConnect does not store your conversations or reports.</p>
+    <p><strong>Privacy:</strong> your messages and uploaded files are sent to a third-party AI provider (Groq or Google Gemini) for processing. CureConnect does not store your conversations or reports.</p>
   </div>
 </main>
 </body>

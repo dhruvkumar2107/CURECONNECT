@@ -245,7 +245,7 @@ export function createApp({ config, gemini, distDir, now = () => Date.now(), car
     if (!gemini.configured) {
       limiter.refund(sid);
       limits.daily.refund('all');
-      fail(res, 503, 'not_configured', 'The AI service is not configured yet (missing GEMINI_API_KEY).');
+      fail(res, 503, 'not_configured', 'The AI service is not configured yet (missing GROQ_API_KEY or GEMINI_API_KEY).');
       return null;
     }
     inFlight.set(sid, (inFlight.get(sid) ?? 0) + 1);
@@ -270,7 +270,7 @@ export function createApp({ config, gemini, distDir, now = () => Date.now(), car
 
   api.get('/status', async (_req, res) => {
     const status = await gemini.status();
-    res.json({ ok: true, ai: status, privacy: { storesConversations: false, storesFiles: false, provider: 'Google Gemini API' } });
+    res.json({ ok: true, ai: status, privacy: { storesConversations: false, storesFiles: false, provider: gemini.providerName ? `${gemini.providerName} API` : 'Google Gemini API' } });
   });
 
   api.post('/logout', (_req, res) => {

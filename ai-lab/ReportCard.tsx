@@ -162,7 +162,7 @@ export function ReportCard({
           <div className="report-icon scanning"><ScanLine size={20} /></div>
           <div>
             <b>Analysing {item.fileName}</b>
-            <span className="muted">{formatSize(item.fileSize)} · Sent securely to Google Gemini · usually 10–40 seconds</span>
+            <span className="muted">{formatSize(item.fileSize)} · Sent securely to the AI provider · usually 10–40 seconds</span>
           </div>
           <button className="btn btn-ghost btn-sm" onClick={onCancel}>Cancel</button>
         </div>

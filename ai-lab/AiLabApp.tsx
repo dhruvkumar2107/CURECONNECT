@@ -37,7 +37,7 @@ const MAX_INPUT = 6000;
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 const STATUS_LABEL: Record<string, string> = {
-  online: 'Gemini online',
+  online: 'AI online',
   not_configured: 'AI not configured',
   invalid_api_key: 'API key invalid',
   model_unavailable: 'Model unavailable',
@@ -343,7 +343,7 @@ export function AiLabApp() {
             <h2 id="consent-title">Before you start</h2>
             <ul>
               <li><b>Educational information only.</b> CureConnect AI Vision does not diagnose, prescribe, or replace a qualified clinician.</li>
-              <li><b>Your data goes to Google.</b> Messages and any files you upload are sent to Google's Gemini API to generate answers.</li>
+              <li><b>Your data goes to our AI provider.</b> Messages and any files you upload are sent to a third-party AI service (Groq or Google Gemini, depending on how this site is set up) to generate answers.</li>
               <li><b>Nothing is saved by CureConnect.</b> Conversations stay in this browser tab and disappear when you close or clear it. Files are processed in memory and not stored.</li>
               <li><b>Emergencies:</b> call <b>112</b> (or 108 for an ambulance). Do not wait for an online answer.</li>
             </ul>
@@ -411,9 +411,9 @@ export function AiLabApp() {
               {status.state === 'not_configured'
                 ? 'The AI service is not configured yet. The site owner needs to set GEMINI_API_KEY on the server.'
                 : status.state === 'invalid_api_key'
-                  ? 'The Gemini API key was rejected. The site owner needs to update it.'
+                  ? 'The AI API key was rejected. The site owner needs to update it.'
                   : status.state === 'quota_exceeded'
-                    ? 'The Gemini usage quota has been reached. Please try again later.'
+                    ? 'The AI usage quota has been reached. Please try again later.'
                     : `The AI service is currently unavailable (${STATUS_LABEL[status.state] ?? status.state}).`}
             </span>
           </div>
@@ -421,7 +421,7 @@ export function AiLabApp() {
 
         {empty && (
           <section className="hero">
-            <span className="hero-badge"><Sparkles size={13} /> Powered by Google Gemini</span>
+            <span className="hero-badge"><Sparkles size={13} /> Powered by AI</span>
             <h1>
               Understand Your Health.<br />
               <span className="gradient">Ask Better Questions.</span>
@@ -650,7 +650,7 @@ export function AiLabApp() {
           )}
         </div>
         <p className="fineprint">
-          Educational information only, not medical advice. Messages and files are processed by Google Gemini; CureConnect does not store them.
+          Educational information only, not medical advice. Messages and files are processed by a third-party AI provider; CureConnect does not store them.
           {speechIn.supported && voiceEnabled && ' Voice input uses your browser’s speech service.'}
         </p>
       </footer>
