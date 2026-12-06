@@ -34,7 +34,7 @@ export function MapView({ pins, selectedId, onSelect, onMapClick, circle, line, 
   useEffect(() => {
     if (!el.current || map.current) return undefined;
     const m = L.map(el.current, { center: initialCenter ?? DEFAULT_CENTER, zoom: 12, zoomControl: true, attributionControl: true, scrollWheelZoom: true });
-    L.tileLayer(tileUrl || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors' }).addTo(m);
+    L.tileLayer(tileUrl || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, referrerPolicy: 'origin', attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors' }).addTo(m);
     layer.current = L.layerGroup().addTo(m);
     extras.current = L.layerGroup().addTo(m);
     m.on('click', (e: L.LeafletMouseEvent) => clickRef.current?.({ lat: e.latlng.lat, lng: e.latlng.lng }));
