@@ -64,8 +64,30 @@ if (!remove && !meds.length) {
 }
 const medIds = meds.map((m) => m.id).filter((id) => /^m\d+$/.test(id)).sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
 
-const now = new Date().toISOString();
+// Medicines that get ~45 days of stock history + demand, so Shortage Insights has real trends to analyse.
+// shortage: availability collapses over the last ~3 weeks; watch: dips recently; normal: rare short outages.
+const PROFILE = {
+  m11: 'shortage', m30: 'shortage', m45: 'shortage', // Augmentin 625, Asthalin Inhaler, Lantus
+  m12: 'watch', m23: 'watch', // Azithral 500, Montair LC
+  m1: 'normal', m2: 'normal', m21: 'normal', m31: 'normal', m41: 'normal', m46: 'normal', m59: 'normal',
+};
+const DAY = 24 * 60 * 60 * 1000;
+const pOut = (profile, daysAgo) => (profile === 'shortage' ? (daysAgo > 21 ? 0.08 : daysAgo > 10 ? 0.4 : 0.65) : profile === 'watch' ? (daysAgo > 18 ? 0.06 : 0.3) : 0.06);
+const pRestock = (profile, daysAgo) => (profile === 'shortage' && daysAgo <= 21 ? 0.25 : 0.6);
+
+const nowMs = Date.now();
+const now = new Date(nowMs).toISOString();
 const ops = [];
+let stockRows = 0;
+let historyEvents = 0;
+let demandEvents = 0;
+
+if (remove) {
+  for (const col of ['ailab_stock_events', 'ailab_demand_events']) {
+    for (const d of await store.list(col, { eq: { demo: true } })) ops.push({ op: 'remove', col, id: d.id });
+  }
+}
+
 PHARMACIES.forEach(([name, type, address, latitude, longitude], i) => {
   const id = ids[i];
   const r = rng(i + 101);
@@ -82,18 +104,68 @@ PHARMACIES.forEach(([name, type, address, latitude, longitude], i) => {
     op: 'set', col: 'ailab_pharmacy_profiles', id,
     data: { pharmacyId: id, ownerUid: `seed-${id}`, verificationStatus: 'verified', verifiedAt: now, licenseNumber: `DEMO-KA-${1000 + i}`, locationConfirmed: true, location, documents: [], demo: true },
   });
-  for (const medicineId of stockIds) {
+  const stockRow = (medicineId, status, quantity, at) => {
     const med = meds.find((m) => m.id === medicineId);
-    const quantity = r() < 0.2 ? Math.floor(r() * 9) + 1 : Math.floor(r() * 150) + 10;
-    ops.push({
+    stockRows += 1;
+    return {
       op: 'set', col: 'ailab_stock', id: `${id}__${medicineId}`,
-      data: { pharmacyId: id, medicineId, status: quantity < 10 ? 'low' : 'available', quantity, price: med?.price ?? null, batchNumber: null, expiryDate: null, manufacturer: null, lastVerifiedAt: now, updatedAt: now, updatedBy: 'seed', demo: true },
-    });
+      data: { pharmacyId: id, medicineId, status, quantity, price: med?.price ?? null, batchNumber: null, expiryDate: null, manufacturer: null, lastVerifiedAt: at, updatedAt: at, updatedBy: 'seed', demo: true },
+    };
+  };
+  for (const medicineId of stockIds) {
+    const quantity = r() < 0.2 ? Math.floor(r() * 9) + 1 : Math.floor(r() * 150) + 10;
+    if (!PROFILE[medicineId]) ops.push(stockRow(medicineId, quantity < 10 ? 'low' : 'available', quantity, now));
+  }
+
+  // Stock history for the tracked medicines this pharmacy carries (its own random pick + ~40% extra coverage).
+  const fr = rng(i + 7001);
+  const tracked = Object.keys(PROFILE).filter((m) => medIds.includes(m) && (stockIds.includes(m) || fr() < 0.4));
+  for (const medicineId of tracked) {
+    const profile = PROFILE[medicineId];
+    const hr = rng((i + 1) * 1000 + Number(medicineId.slice(1)));
+    const price = meds.find((m) => m.id === medicineId)?.price ?? null;
+    let out = false;
+    let quantity = 0;
+    let k = 0;
+    const emit = (atMs) => {
+      const daysAgo = (nowMs - atMs) / DAY;
+      out = out ? hr() > pRestock(profile, daysAgo) : hr() < pOut(profile, daysAgo);
+      quantity = out ? 0 : hr() < 0.2 ? Math.floor(hr() * 9) + 1 : Math.floor(hr() * 140) + 10;
+      const status = out ? 'unavailable' : quantity < 10 ? 'low' : 'available';
+      const at = new Date(atMs).toISOString();
+      ops.push({ op: 'set', col: 'ailab_stock_events', id: `blr-demo-ev-${id}-${medicineId}-${k}`, data: { pharmacyId: id, medicineId, at, kind: k === 0 ? 'update' : 'verify', status, quantity, price, demo: true } });
+      k += 1;
+      historyEvents += 1;
+      return { status, at };
+    };
+    for (let t = nowMs - 45 * DAY + hr() * 2 * DAY; t < nowMs - 2 * DAY; t += (3 + hr() * 2) * DAY) emit(t);
+    const last = emit(nowMs - (1 + hr() * 20) * 60 * 60 * 1000); // latest report within the last day
+    ops.push(stockRow(medicineId, last.status, quantity, last.at));
   }
 });
+
+// Demand (searches / SOS / missions) over the last 14 days; rising for shortage medicines.
+if (!remove) {
+  for (const [medicineId, profile] of Object.entries(PROFILE)) {
+    if (!medIds.includes(medicineId)) continue;
+    const dr = rng(9000 + Number(medicineId.slice(1)));
+    const [prev, recent] = profile === 'shortage' ? [5, 14] : profile === 'watch' ? [6, 9] : [4 + Math.floor(dr() * 3), 4 + Math.floor(dr() * 3)];
+    const spread = (count, fromDays, k0) => {
+      for (let k = 0; k < count; k++) {
+        const roll = dr();
+        const kind = profile === 'shortage' ? (roll < 0.7 ? 'search' : roll < 0.9 ? 'sos' : 'mission') : roll < 0.9 ? 'search' : roll < 0.95 ? 'sos' : 'mission';
+        const at = new Date(nowMs - (fromDays - dr() * 7) * DAY).toISOString();
+        ops.push({ op: 'set', col: 'ailab_demand_events', id: `blr-demo-dem-${medicineId}-${k0 + k}`, data: { medicineId, kind, at, demo: true } });
+        demandEvents += 1;
+      }
+    };
+    spread(prev, 14, 0);
+    spread(recent, 7, prev);
+  }
+}
 
 for (let i = 0; i < ops.length; i += 400) await store.batch(ops.slice(i, i + 400));
 await store.flush?.();
 console.log(remove
-  ? `[seed] removed ${PHARMACIES.length} Bengaluru demo pharmacies from the "${store.kind}" store.`
-  : `[seed] ${PHARMACIES.length} Bengaluru pharmacies (${ops.length - PHARMACIES.length * 2} stock reports) written to the "${store.kind}" store.`);
+  ? `[seed] removed ${PHARMACIES.length} Bengaluru demo pharmacies and their history from the "${store.kind}" store.`
+  : `[seed] ${PHARMACIES.length} Bengaluru pharmacies, ${stockRows} stock rows, ${historyEvents} history events, ${demandEvents} demand events written to the "${store.kind}" store.`);
