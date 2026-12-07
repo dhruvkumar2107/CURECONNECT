@@ -3,6 +3,7 @@
 import { createCore } from './core.mjs';
 import { createFamilyService } from './family.mjs';
 import { createIdentity } from './identity.mjs';
+import { createMyUpchar } from './myupchar.mjs';
 import { createMissionService } from './mission.mjs';
 import { createPassportService } from './passport.mjs';
 import { createPharmacyService } from './pharmacy.mjs';
@@ -21,7 +22,8 @@ export async function createCare({ config, storage, now = () => Date.now(), fetc
   const core = createCore({ store, config, now });
   const identity = createIdentity({ config, store, now, fetchImpl });
   const family = createFamilyService({ core, blobs: vault.available ? blobs : null, vault });
-  const radar = createRadarService({ core });
+  const myupchar = createMyUpchar({ apiKey: config.care.myupcharApiKey, fetchImpl, now });
+  const radar = createRadarService({ core, myupchar });
   const care = {
     configured: true, store, blobs, vault, core, identity, family, radar,
     pharmacy: createPharmacyService({ core, blobs: vault.available ? blobs : null, vault }),

@@ -5,7 +5,7 @@ import { bad, haversineKm, notFound, round } from './util.mjs';
 const COLORS = ['green', 'yellow', 'red', 'grey'];
 const RANK = { green: 0, yellow: 1, red: 2, grey: 3 };
 
-export function createRadarService({ core }) {
+export function createRadarService({ core, myupchar = null }) {
   const publicRow = (row, from) => ({
     pharmacy: (({ legacyInventory, ...p }) => ({ ...p, distanceKm: from && p.location ? round(haversineKm(from, p.location), 1) : null }))(row.pharmacy),
     color: row.color,
@@ -26,7 +26,17 @@ export function createRadarService({ core }) {
     COLORS,
 
     async findMedicines(q, { limit = 20 } = {}) {
-      const meds = await core.catalog.search(q, { limit });
+      let meds = await core.catalog.search(q, { limit });
+      // Few local matches: also ask myUpchar and keep what it returns in the shared catalogue.
+      if (myupchar?.configured && meds.length < 3) {
+        const have = new Set(meds.map((m) => m.id));
+        const extra = (await myupchar.search(q)).filter((m) => !have.has(m.id));
+        if (extra.length) {
+          await core.store.batch(extra.map(({ source, ...data }) => ({ op: 'merge', col: 'medicines', id: data.id, data })));
+          core.invalidate('medicines');
+          meds = [...meds, ...extra].slice(0, limit);
+        }
+      }
       return meds.map(({ id, name, genericName, category, description, price, requiresPrescription, isCritical }) => ({
         id, name, genericName, category, description, catalogPrice: price ?? null, requiresPrescription: !!requiresPrescription, isCritical: !!isCritical,
       }));

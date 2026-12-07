@@ -61,6 +61,7 @@ function loadCareConfig(env, isProduction) {
     storeKind, // firestore | file | memory | unconfigured
     authKind, // firebase | local (development and tests only) | unconfigured
     dataDir: (env.CARE_DATA_DIR || '.data').trim(),
+    myupcharApiKey: (env.MYUPCHAR_API_KEY || '').trim(),
     firebaseWebApiKey: (env.FIREBASE_WEB_API_KEY || '').trim(),
     firebaseProjectId: (env.FIREBASE_PROJECT_ID || '').trim(),
     serviceAccountJson: env.FIREBASE_SERVICE_ACCOUNT_JSON || '',
