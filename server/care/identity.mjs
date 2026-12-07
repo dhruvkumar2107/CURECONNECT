@@ -42,7 +42,15 @@ function firebaseProvider(careConfig, fetchImpl = fetch) {
       const key = String(data?.error?.message ?? '').split(' ')[0];
       const mapped = FIREBASE_ERRORS[key];
       if (mapped) throw new HttpError(mapped[0], mapped[1], mapped[2]);
-      console.warn(`[care] firebase auth failed: ${key || res.status}`);
+      // Server misconfiguration (bad/restricted FIREBASE_WEB_API_KEY, Auth not set up): not the user's fault, not transient.
+      const reasons = (data?.error?.details ?? []).map((d) => d?.reason).filter(Boolean);
+      const configReason = reasons.find((r) => /^API_KEY_|SERVICE_DISABLED|CONFIGURATION_NOT_FOUND/.test(r))
+        ?? (/^(CONFIGURATION_NOT_FOUND|PROJECT_NOT_FOUND)$/.test(key) ? key : null);
+      if (configReason) {
+        console.error(`[care] firebase auth misconfigured: ${configReason} — check FIREBASE_WEB_API_KEY and that Email/Password sign-in is enabled.`);
+        throw new HttpError(503, 'not_configured', 'Sign-in is temporarily unavailable (server configuration). Please try again later.');
+      }
+      console.warn(`[care] firebase auth failed: ${reasons[0] || key || res.status}`);
       throw new HttpError(502, 'auth_failed', 'Sign-in failed. Please try again.');
     }
     return data;
