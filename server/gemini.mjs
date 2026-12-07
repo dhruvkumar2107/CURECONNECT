@@ -128,13 +128,15 @@ export function createGeminiService({ apiKey, model, thinkingLevel }) {
       if (statusCache.value && Date.now() - statusCache.at < 5 * 60 * 1000) return statusCache.value;
       let value;
       try {
-        await client.models.get({ model, config: { abortSignal: AbortSignal.timeout(8000) } });
+        // A real (tiny) generation, so "online" means chat will actually work, not just that the key exists.
+        await client.models.generateContent({ model, contents: 'ping', config: { maxOutputTokens: 16, thinkingConfig, abortSignal: AbortSignal.timeout(10000) } });
         value = { state: 'online', model };
       } catch (err) {
         const e = toAiError(err);
         value = { state: e.code === 'network_error' || e.code === 'timeout' ? 'unreachable' : e.code, model };
       }
-      statusCache = { at: Date.now(), value };
+      // Failures are re-checked after ~1 minute instead of 5.
+      statusCache = { at: value.state === 'online' ? Date.now() : Date.now() - 4 * 60 * 1000, value };
       return value;
     },
   };

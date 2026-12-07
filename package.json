@@ -10,6 +10,7 @@
     "dev:ai-lab": "vite --config vite.ai-lab.config.ts",
     "build:ai-lab": "vite build --config vite.ai-lab.config.ts",
     "start:ai-lab": "node server/index.mjs",
+    "seed:care": "node scripts/seed-care.mjs",
     "test": "node --test server/tests/*.test.mjs server/care/tests/*.test.mjs"
   },
   "dependencies": {

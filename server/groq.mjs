@@ -43,13 +43,14 @@ export function toGroqError(err, signal) {
     if (reason?.name === 'TimeoutError' || err?.name === 'TimeoutError') return new AiError('timeout', 'The AI service took too long to respond. Please try again.', 504);
     return new AiError('cancelled', 'The request was cancelled.', 499);
   }
+  console.warn(`[ai] Groq request failed: status=${err?.status ?? 'n/a'} name=${err?.name ?? 'Error'}`);
   const s = err?.status;
   if (s === 401 || s === 403) return new AiError('invalid_api_key', 'The Groq API key was rejected. The site owner needs to check it.', 503);
   if (s === 404) return new AiError('model_unavailable', 'The configured Groq model is not available.', 503);
   if (s === 429) return new AiError('quota_exceeded', 'The AI usage quota has been reached. Please try again later.', 429);
   if (s === 413) return new AiError('provider_rejected', 'That file is too large for the AI service. Try a smaller photo.', 413);
   if (s === 400 || s === 422) return new AiError('provider_rejected', 'The AI service could not process this request.', 400);
-  if (s >= 500) return new AiError('provider_unavailable', 'The AI service is temporarily unavailable. Please try again shortly.', 503);
+  if (s >= 500) return new AiError('provider_unavailable', `The AI service is temporarily unavailable (provider error ${s}). Please try again shortly.`, 503);
   return new AiError('network_error', 'Could not reach the AI service. Please try again.', 503);
 }
 
@@ -135,7 +136,8 @@ export function createGroqService({ apiKey, model, visionModel, fetchImpl = fetc
       if (statusCache.value && Date.now() - statusCache.at < 5 * 60 * 1000) return statusCache.value;
       let value;
       try {
-        const res = await fetchImpl(`${ENDPOINT}/models/${encodeURIComponent(model)}`, { headers: { authorization: `Bearer ${apiKey}` }, signal: AbortSignal.timeout(8000) });
+        // A real (tiny) completion, so "online" means chat will actually work (model ids contain "/", so /models/{id} is unreliable).
+        const res = await fetchImpl(`${ENDPOINT}/chat/completions`, { method: 'POST', headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' }, body: JSON.stringify({ model, messages: [{ role: 'user', content: 'ping' }], max_tokens: 16 }), signal: AbortSignal.timeout(10000) });
         value = { state: res.ok ? 'online' : toGroqError({ status: res.status }).code, model };
       } catch (err) {
         const e = toGroqError(err);

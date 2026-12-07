@@ -14,6 +14,9 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
+/** Env-var hosts often store the PEM key with literal \n sequences; restore real newlines. */
+const fixKey = (k) => (typeof k === 'string' ? k.replaceAll('\\n', '\n') : k);
+
 export const newId = () => crypto.randomUUID();
 
 const clone = (v) => (v === undefined ? v : structuredClone(v));
@@ -131,7 +134,7 @@ export async function createFirestoreStore({ serviceAccountJson, projectId }) {
   }
   const db = new Firestore({
     projectId: projectId || credentials.project_id,
-    credentials: { client_email: credentials.client_email, private_key: credentials.private_key },
+    credentials: { client_email: credentials.client_email, private_key: fixKey(credentials.private_key) },
     ignoreUndefinedProperties: true,
   });
 
@@ -210,7 +213,7 @@ export async function createGcsBlobStore({ serviceAccountJson, projectId, bucket
   const credentials = JSON.parse(serviceAccountJson);
   const storage = new Storage({
     projectId: projectId || credentials.project_id,
-    credentials: { client_email: credentials.client_email, private_key: credentials.private_key },
+    credentials: { client_email: credentials.client_email, private_key: fixKey(credentials.private_key) },
   });
   const b = storage.bucket(bucket);
   return {
@@ -237,7 +240,7 @@ export async function createStorage(careConfig) {
   if (storeKind === 'firestore') {
     const store = await createFirestoreStore(careConfig);
     const blobs = careConfig.storageBucket
-      ? await createGcsBlobStore(careConfig)
+      ? await createGcsBlobStore({ ...careConfig, bucket: careConfig.storageBucket })
       : null; // documents disabled until a bucket is configured
     return { store, blobs };
   }
